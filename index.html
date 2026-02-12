@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <title>Structured Lab Data Portal</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js"></script>
+
 <style>
 body {
     font-family: Arial, sans-serif;
@@ -11,14 +14,9 @@ body {
     padding: 20px;
 }
 
-h1 {
-    text-align: center;
-}
+h1 { text-align: center; }
 
-.container {
-    max-width: 1200px;
-    margin: auto;
-}
+.container { max-width: 1200px; margin: auto; }
 
 .card {
     background: white;
@@ -42,23 +40,13 @@ button {
     cursor: pointer;
 }
 
-button:hover {
-    background: #1b5e20;
-}
+button:hover { background: #1b5e20; }
 
-.project-section {
-    border-left: 6px solid #2e7d32;
-}
+.project-section { border-left: 6px solid #2e7d32; }
 
-.link {
-    color: #1565c0;
-    text-decoration: none;
-}
+.link { color: #1565c0; text-decoration: none; }
 
-.version {
-    font-size: 0.85em;
-    color: gray;
-}
+.version { font-size: 0.85em; color: gray; }
 </style>
 </head>
 
@@ -70,9 +58,8 @@ button:hover {
 <div class="card">
 <h3>Add / Update Experiment</h3>
 
-<input type="text" id="projectName" placeholder="Project Name (e.g., LONP1 AML)">
+<input type="text" id="projectName" placeholder="Project Name">
 <input type="text" id="experimentTitle" placeholder="Experiment Title">
-
 <input type="date" id="experimentDate">
 
 <select id="stage">
@@ -84,12 +71,11 @@ button:hover {
 
 <textarea id="notes" placeholder="Observations / interpretation"></textarea>
 
-<input type="url" id="rawLink" placeholder="Raw Data Link (Drive/OneDrive)">
-<input type="url" id="prismLink" placeholder="GraphPad Prism File Link">
-<input type="url" id="figureLink" placeholder="Graph Export Link (PNG/PDF)">
+<input type="url" id="figureLink" placeholder="Graph Image Link (PNG/JPG from Drive/OneDrive)">
 
 <button onclick="saveEntry()">Save Entry</button>
-<button onclick="exportBackup()">Export Backup JSON</button>
+<button onclick="generatePPT()">Generate PowerPoint</button>
+<button onclick="exportBackup()">Export Backup</button>
 </div>
 
 <div id="portal"></div>
@@ -97,6 +83,7 @@ button:hover {
 </div>
 
 <script>
+
 let database = JSON.parse(localStorage.getItem("labPortal")) || [];
 
 function saveEntry() {
@@ -107,8 +94,6 @@ function saveEntry() {
         date: document.getElementById("experimentDate").value,
         stage: document.getElementById("stage").value,
         notes: document.getElementById("notes").value,
-        rawLink: document.getElementById("rawLink").value,
-        prismLink: document.getElementById("prismLink").value,
         figureLink: document.getElementById("figureLink").value,
         timestamp: new Date().toLocaleString()
     };
@@ -119,6 +104,7 @@ function saveEntry() {
 }
 
 function renderPortal() {
+
     const container = document.getElementById("portal");
     container.innerHTML = "";
 
@@ -130,33 +116,64 @@ function renderPortal() {
     });
 
     for (let project in grouped) {
+
         const projectDiv = document.createElement("div");
         projectDiv.className = "card project-section";
         projectDiv.innerHTML = `<h3>📁 ${project}</h3>`;
 
         grouped[project]
-            .sort((a,b)=> new Date(b.date) - new Date(a.date))
-            .forEach(entry => {
+        .sort((a,b)=> new Date(b.date) - new Date(a.date))
+        .forEach(entry => {
 
-                const div = document.createElement("div");
-                div.className = "card";
+            const div = document.createElement("div");
+            div.className = "card";
 
-                div.innerHTML = `
-                    <h4>${entry.title}</h4>
-                    <p><strong>Date:</strong> ${entry.date}</p>
-                    <p><strong>Stage:</strong> ${entry.stage}</p>
-                    <p>${entry.notes}</p>
-                    ${entry.rawLink ? `<p><a class="link" href="${entry.rawLink}" target="_blank">Raw Data</a></p>` : ""}
-                    ${entry.prismLink ? `<p><a class="link" href="${entry.prismLink}" target="_blank">Prism File</a></p>` : ""}
-                    ${entry.figureLink ? `<p><a class="link" href="${entry.figureLink}" target="_blank">Figure Export</a></p>` : ""}
-                    <p class="version">Saved: ${entry.timestamp}</p>
-                `;
+            div.innerHTML = `
+                <h4>${entry.title}</h4>
+                <p><strong>Date:</strong> ${entry.date}</p>
+                <p><strong>Stage:</strong> ${entry.stage}</p>
+                <p>${entry.notes}</p>
+                ${entry.figureLink ? `<p><a class="link" href="${entry.figureLink}" target="_blank">View Graph</a></p>` : ""}
+                <p class="version">Saved: ${entry.timestamp}</p>
+            `;
 
-                projectDiv.appendChild(div);
-            });
+            projectDiv.appendChild(div);
+        });
 
         container.appendChild(projectDiv);
     }
+}
+
+function generatePPT() {
+
+    let pptx = new PptxGenJS();
+
+    database
+    .filter(entry => entry.stage === "figure-draft" || entry.stage === "final-figure")
+    .forEach(entry => {
+
+        let slide = pptx.addSlide();
+
+        slide.addText(entry.project, { x:0.5, y:0.3, fontSize:20, bold:true });
+        slide.addText(entry.title, { x:0.5, y:0.7, fontSize:16 });
+
+        if (entry.figureLink) {
+            slide.addImage({
+                path: entry.figureLink,
+                x: 1,
+                y: 1.2,
+                w: 6.5,
+                h: 4
+            });
+        }
+
+        slide.addText(
+            `Date: ${entry.date}\nStage: ${entry.stage}\nVersion: ${entry.timestamp}\n\nNotes:\n${entry.notes}`,
+            { x:0.5, y:5.5, fontSize:12 }
+        );
+    });
+
+    pptx.writeFile("Lab_Auto_Updated_Presentation.pptx");
 }
 
 function exportBackup() {
@@ -168,6 +185,7 @@ function exportBackup() {
 }
 
 renderPortal();
+
 </script>
 
 </body>
