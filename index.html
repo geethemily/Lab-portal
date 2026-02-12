@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Structured Lab Data Portal</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f9;
+    margin: 0;
+    padding: 20px;
+}
+
+h1 {
+    text-align: center;
+}
+
+.container {
+    max-width: 1200px;
+    margin: auto;
+}
+
+.card {
+    background: white;
+    padding: 15px;
+    margin-bottom: 15px;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+}
+
+input, select, textarea, button {
+    padding: 8px;
+    margin: 5px 0;
+    width: 100%;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+}
+
+button {
+    background: #2e7d32;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1b5e20;
+}
+
+.project-section {
+    border-left: 6px solid #2e7d32;
+}
+
+.link {
+    color: #1565c0;
+    text-decoration: none;
+}
+
+.version {
+    font-size: 0.85em;
+    color: gray;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h1>🔬 Structured Lab Data Portal</h1>
+
+<div class="card">
+<h3>Add / Update Experiment</h3>
+
+<input type="text" id="projectName" placeholder="Project Name (e.g., LONP1 AML)">
+<input type="text" id="experimentTitle" placeholder="Experiment Title">
+
+<input type="date" id="experimentDate">
+
+<select id="stage">
+<option value="raw">Raw Data</option>
+<option value="analysis">Analysis</option>
+<option value="figure-draft">Figure Draft</option>
+<option value="final-figure">Final Figure</option>
+</select>
+
+<textarea id="notes" placeholder="Observations / interpretation"></textarea>
+
+<input type="url" id="rawLink" placeholder="Raw Data Link (Drive/OneDrive)">
+<input type="url" id="prismLink" placeholder="GraphPad Prism File Link">
+<input type="url" id="figureLink" placeholder="Graph Export Link (PNG/PDF)">
+
+<button onclick="saveEntry()">Save Entry</button>
+<button onclick="exportBackup()">Export Backup JSON</button>
+</div>
+
+<div id="portal"></div>
+
+</div>
+
+<script>
+let database = JSON.parse(localStorage.getItem("labPortal")) || [];
+
+function saveEntry() {
+
+    const entry = {
+        project: document.getElementById("projectName").value,
+        title: document.getElementById("experimentTitle").value,
+        date: document.getElementById("experimentDate").value,
+        stage: document.getElementById("stage").value,
+        notes: document.getElementById("notes").value,
+        rawLink: document.getElementById("rawLink").value,
+        prismLink: document.getElementById("prismLink").value,
+        figureLink: document.getElementById("figureLink").value,
+        timestamp: new Date().toLocaleString()
+    };
+
+    database.push(entry);
+    localStorage.setItem("labPortal", JSON.stringify(database));
+    renderPortal();
+}
+
+function renderPortal() {
+    const container = document.getElementById("portal");
+    container.innerHTML = "";
+
+    const grouped = {};
+
+    database.forEach(entry => {
+        if (!grouped[entry.project]) grouped[entry.project] = [];
+        grouped[entry.project].push(entry);
+    });
+
+    for (let project in grouped) {
+        const projectDiv = document.createElement("div");
+        projectDiv.className = "card project-section";
+        projectDiv.innerHTML = `<h3>📁 ${project}</h3>`;
+
+        grouped[project]
+            .sort((a,b)=> new Date(b.date) - new Date(a.date))
+            .forEach(entry => {
+
+                const div = document.createElement("div");
+                div.className = "card";
+
+                div.innerHTML = `
+                    <h4>${entry.title}</h4>
+                    <p><strong>Date:</strong> ${entry.date}</p>
+                    <p><strong>Stage:</strong> ${entry.stage}</p>
+                    <p>${entry.notes}</p>
+                    ${entry.rawLink ? `<p><a class="link" href="${entry.rawLink}" target="_blank">Raw Data</a></p>` : ""}
+                    ${entry.prismLink ? `<p><a class="link" href="${entry.prismLink}" target="_blank">Prism File</a></p>` : ""}
+                    ${entry.figureLink ? `<p><a class="link" href="${entry.figureLink}" target="_blank">Figure Export</a></p>` : ""}
+                    <p class="version">Saved: ${entry.timestamp}</p>
+                `;
+
+                projectDiv.appendChild(div);
+            });
+
+        container.appendChild(projectDiv);
+    }
+}
+
+function exportBackup() {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(database));
+    const dl = document.createElement("a");
+    dl.setAttribute("href", dataStr);
+    dl.setAttribute("download", "labPortalBackup.json");
+    dl.click();
+}
+
+renderPortal();
+</script>
+
+</body>
+</html>
