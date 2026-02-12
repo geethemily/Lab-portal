@@ -70,20 +70,9 @@ body {
     font-weight: 600;
 }
 
-.primary {
-    background: #2e7d32;
-    color: white;
-}
-
-.secondary {
-    background: #1565c0;
-    color: white;
-}
-
-.danger {
-    background: #c62828;
-    color: white;
-}
+.primary { background: #2e7d32; color: white; }
+.secondary { background: #1565c0; color: white; }
+.danger { background: #c62828; color: white; }
 
 .card {
     background: white;
@@ -102,9 +91,7 @@ input, select, textarea {
     font-family: inherit;
 }
 
-textarea {
-    min-height: 80px;
-}
+textarea { min-height: 80px; }
 
 .experiment-grid {
     display: grid;
@@ -112,14 +99,9 @@ textarea {
     gap: 20px;
 }
 
-.exp-card {
-    border-left: 6px solid #2e7d32;
-}
+.exp-card { border-left: 6px solid #2e7d32; }
 
-.meta {
-    font-size: 0.85em;
-    color: gray;
-}
+.meta { font-size: 0.85em; color: gray; }
 
 .stage-badge {
     display: inline-block;
@@ -128,6 +110,16 @@ textarea {
     border-radius: 20px;
     background: #e3f2fd;
     color: #1565c0;
+    margin-bottom: 6px;
+}
+
+.treatment-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    font-size: 0.75em;
+    border-radius: 20px;
+    background: #fff3e0;
+    color: #ef6c00;
     margin-bottom: 6px;
 }
 </style>
@@ -166,6 +158,15 @@ textarea {
 <option value="final-figure">Final Figure</option>
 </select>
 
+<input type="text" id="treatmentType" placeholder="Treatment Type (Drug/Dose/Combo)">
+<input type="number" id="treatmentDays" placeholder="Days of Treatment">
+<select id="cellCultureMode">
+    <option value="">Select Cell Culture Mode</option>
+    <option value="2D">2D</option>
+    <option value="3D">3D</option>
+    <option value="Co-culture">Co-culture</option>
+</select>
+
 <textarea id="notes" placeholder="Notes / Interpretation"></textarea>
 <input type="url" id="figureLink" placeholder="Graph Image Link">
 
@@ -178,5 +179,98 @@ textarea {
 </div>
 
 <script>
+let database = JSON.parse(localStorage.getItem("labPortal")) || [];
+let currentProject = null;
 
-let database = JSON.parse(localStorage.getItem("labPort
+function saveEntry() {
+    const entry = {
+        project: document.getElementById("projectName").value,
+        title: document.getElementById("experimentTitle").value,
+        date: document.getElementById("experimentDate").value,
+        stage: document.getElementById("stage").value,
+        treatmentType: document.getElementById("treatmentType").value,
+        treatmentDays: document.getElementById("treatmentDays").value,
+        cellCultureMode: document.getElementById("cellCultureMode").value,
+        notes: document.getElementById("notes").value,
+        figureLink: document.getElementById("figureLink").value,
+        timestamp: new Date().toLocaleString()
+    };
+    database.push(entry);
+    localStorage.setItem("labPortal", JSON.stringify(database));
+    render();
+}
+
+function render() {
+    const projectList = document.getElementById("projectList");
+    const container = document.getElementById("experimentsContainer");
+
+    projectList.innerHTML = "";
+    container.innerHTML = "";
+
+    const grouped = {};
+    database.forEach(entry => {
+        if (!grouped[entry.project]) grouped[entry.project] = [];
+        grouped[entry.project].push(entry);
+    });
+
+    Object.keys(grouped).forEach(project => {
+        const link = document.createElement("div");
+        link.className = "project-link";
+        link.textContent = project;
+        link.onclick = () => { currentProject = project; render(); };
+        projectList.appendChild(link);
+    });
+
+    const projectsToRender = currentProject ? { [currentProject]: grouped[currentProject] } : grouped;
+
+    Object.keys(projectsToRender).forEach(project => {
+        const title = document.createElement("h2");
+        title.textContent = "📁 " + project;
+        container.appendChild(title);
+
+        const grid = document.createElement("div");
+        grid.className = "experiment-grid";
+
+        projectsToRender[project]
+        .sort((a,b)=> new Date(b.date) - new Date(a.date))
+        .forEach(entry => {
+            const card = document.createElement("div");
+            card.className = "card exp-card";
+
+            let treatmentInfo = "";
+            if(entry.treatmentType || entry.treatmentDays || entry.cellCultureMode){
+                treatmentInfo = `<div class="treatment-badge">
+                    ${entry.treatmentType || ""} | ${entry.treatmentDays ? entry.treatmentDays+"d" : ""} | ${entry.cellCultureMode || ""}
+                </div>`;
+            }
+
+            card.innerHTML = `
+                <div class="stage-badge">${entry.stage}</div>
+                ${treatmentInfo}
+                <h3>${entry.title}</h3>
+                <p>${entry.notes}</p>
+                ${entry.figureLink ? `<a href="${entry.figureLink}" target="_blank">View Graph</a>` : ""}
+                <div class="meta">
+                    Date: ${entry.date}<br>
+                    Saved: ${entry.timestamp}
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+
+        container.appendChild(grid);
+    });
+}
+
+function generatePPT() {
+    let pptx = new PptxGenJS();
+    database
+    .filter(entry => entry.stage === "figure-draft" || entry.stage === "final-figure")
+    .forEach(entry => {
+        let slide = pptx.addSlide();
+        slide.addText(entry.project, { x:0.5, y:0.3, fontSize:20, bold:true });
+        slide.addText(entry.title, { x:0.5, y:0.8, fontSize:16 });
+
+        if(entry.treatmentType || entry.treatmentDays || entry.cellCultureMode){
+            slide.addText(
+                `Treatment: ${entry.treatmentType |
